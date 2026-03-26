@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Okinawa Trip Planner | 沖繩行程</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif']
+                    },
+                    colors: {
+                        shell: '#fcfaf6',
+                        ink: '#2c2926',
+                        coral: '#f28a61',
+                        sea: '#8fd6d1',
+                        sand: '#f2e7d8',
+                        mist: '#f4f4f1'
+                    },
+                    boxShadow: {
+                        card: '0 14px 40px rgba(38, 34, 28, 0.08)'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background:
+                radial-gradient(circle at top left, rgba(242, 138, 97, 0.16), transparent 25%),
+                radial-gradient(circle at top right, rgba(143, 214, 209, 0.22), transparent 24%),
+                linear-gradient(180deg, #fffdfa 0%, #f8f4ed 100%);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="font-sans text-ink">
+    <div class="mx-auto min-h-screen max-w-md px-4 pb-10 pt-4">
+        <header class="rounded-[28px] border border-white/80 bg-white/80 px-4 py-4 shadow-card backdrop-blur">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 text-xs font-bold text-stone-400">
+                        <i class="fa-solid fa-plane-departure text-coral"></i>
+                        MOBILE TRIP VIEW
+                    </div>
+                    <h1 class="mt-2 text-[28px] font-extrabold leading-tight text-ink">2026 沖繩旅行</h1>
+                    <div class="mt-2 flex items-center gap-2 text-sm text-stone-500">
+                        <span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+                        已連線
+                    </div>
+                </div>
+
+                <button onclick="toggleModal(true)" class="shrink-0 rounded-2xl bg-ink px-4 py-3 text-sm font-bold text-white shadow-lg">
+                    <i class="fa-solid fa-plus mr-2"></i>新增行程
+                </button>
+            </div>
+        </header>
+
+        <section class="mt-4 overflow-hidden rounded-[28px] border border-white/80 bg-white/85 shadow-card backdrop-blur">
+            <div id="date-tabs" class="flex overflow-x-auto no-scrollbar"></div>
+        </section>
+
+        <section class="mt-4 rounded-[28px] border border-white/80 bg-white/88 p-5 shadow-card backdrop-blur">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <div id="selected-day-title" class="text-3xl font-extrabold leading-tight">第一天</div>
+                    <div class="mt-2 flex items-center gap-2">
+                        <span class="rounded-full bg-sand px-3 py-1 text-sm font-bold text-amber-800" id="selected-day-badge">沖繩</span>
+                        <button onclick="openAreaModal()" class="rounded-full bg-mist px-2.5 py-1.5 text-xs font-bold text-stone-500 hover:bg-stone-200" aria-label="自訂地區">
+                            <i class="fa-solid fa-pen-to-square mr-1"></i>自訂
+                        </button>
+                        <span class="text-sm text-stone-400" id="selected-day-date">2026-09-01</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-stone-400">
+                    <button onclick="scrollToForm()" class="rounded-full bg-mist px-3 py-2 text-sm hover:bg-stone-200" aria-label="快速新增">
+                        <i class="fa-solid fa-pencil"></i>
+                    </button>
+                    <button onclick="fetchTrips()" class="rounded-full bg-mist px-3 py-2 text-sm hover:bg-stone-200" aria-label="重新整理">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-5 grid grid-cols-2 gap-3">
+                <div class="rounded-2xl bg-mist px-4 py-3">
+                    <div class="text-xs font-bold tracking-wide text-stone-400">當日行程</div>
+                    <div class="mt-2 flex items-center gap-2 text-lg font-extrabold">
+                        <i class="fa-regular fa-clock text-coral"></i>
+                        <span id="summary-count">0 筆</span>
+                    </div>
+                </div>
+                <div class="rounded-2xl bg-mist px-4 py-3">
+                    <div class="text-xs font-bold tracking-wide text-stone-400">票券連結</div>
+                    <div class="mt-2 flex items-center gap-2 text-lg font-extrabold">
+                        <i class="fa-solid fa-ticket text-sky-500"></i>
+                        <span id="summary-links">0 個</span>
+                    </div>
+                </div>
+                <div class="rounded-2xl bg-mist px-4 py-3">
+                    <div class="text-xs font-bold tracking-wide text-stone-400">最早時間</div>
+                    <div class="mt-2 flex items-center gap-2 text-lg font-extrabold">
+                        <i class="fa-solid fa-sun text-amber-500"></i>
+                        <span id="summary-first-time">--:--</span>
+                    </div>
+                </div>
+                <div class="rounded-2xl bg-mist px-4 py-3">
+                    <div class="text-xs font-bold tracking-wide text-stone-400">主要交通</div>
+                    <div class="mt-2 flex items-center gap-2 text-lg font-extrabold">
+                        <i id="summary-transport-icon" class="fa-solid fa-location-dot text-emerald-500"></i>
+                        <span id="summary-transport">未指定</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="mt-4 rounded-[28px] border border-white/80 bg-white/88 px-4 py-5 shadow-card backdrop-blur">
+            <div class="mb-4 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-base font-bold">
+                    <i class="fa-solid fa-map-pin text-coral"></i>
+                    當日時間軸
+                </div>
+                <div class="text-sm text-stone-400" id="timeline-note">依時間排序</div>
+            </div>
+            <div id="timeline-container" class="space-y-3">
+                <div class="rounded-2xl bg-mist px-4 py-6 text-center text-stone-400">
+                    <i class="fa-solid fa-spinner fa-spin text-xl"></i>
+                    <div class="mt-3 text-sm">正在載入行程...</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="add-modal" class="fixed inset-0 z-50 hidden bg-stone-900/45 p-4 backdrop-blur-sm">
+        <div class="mx-auto mt-8 max-w-md rounded-[30px] bg-white p-5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold tracking-[0.18em] text-stone-400">ADD TRIP</div>
+                    <h2 class="mt-1 text-2xl font-extrabold text-ink">新增行程</h2>
+                </div>
+                <button onclick="toggleModal(false)" class="rounded-full bg-mist px-3 py-2 text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="add-form" class="mt-5 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block">
+                        <span class="mb-1.5 block text-xs font-bold text-stone-500">日期</span>
+                        <input type="date" id="input-date" required class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                    </label>
+                    <label class="block">
+                        <span class="mb-1.5 block text-xs font-bold text-stone-500">時間</span>
+                        <input type="time" id="input-time" required class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                    </label>
+                </div>
+
+                <label class="block">
+                    <span class="mb-1.5 block text-xs font-bold text-stone-500">行程名稱</span>
+                    <input type="text" id="input-title" required placeholder="例如：國際通晚餐、海洋博美術館" class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                </label>
+
+                <label class="block">
+                    <span class="mb-1.5 block text-xs font-bold text-stone-500">交通方式</span>
+                    <select id="input-transport" class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                        <option value="">未指定</option>
+                        <option value="自駕">自駕</option>
+                        <option value="單軌">單軌</option>
+                        <option value="步行">步行</option>
+                        <option value="公車">公車</option>
+                        <option value="計程車">計程車</option>
+                        <option value="飛機">飛機</option>
+                    </select>
+                </label>
+
+                <label class="block">
+                    <span class="mb-1.5 block text-xs font-bold text-stone-500">備註</span>
+                    <textarea id="input-desc" placeholder="可以寫集合地點、餐廳名稱、停車資訊、注意事項..." class="h-24 w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100"></textarea>
+                </label>
+
+                <label class="block">
+                    <span class="mb-1.5 block text-xs font-bold text-stone-500">票券 / 地圖連結</span>
+                    <input type="url" id="input-url" placeholder="https://..." class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                </label>
+
+                <button type="submit" class="w-full rounded-2xl bg-ink px-4 py-3.5 text-sm font-bold text-white">
+                    <i class="fa-solid fa-floppy-disk mr-2"></i>儲存行程
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="area-modal" class="fixed inset-0 z-50 hidden bg-stone-900/45 p-4 backdrop-blur-sm">
+        <div class="mx-auto mt-20 max-w-sm rounded-[30px] bg-white p-5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold tracking-[0.18em] text-stone-400">DAY LABEL</div>
+                    <h2 class="mt-1 text-2xl font-extrabold text-ink">自訂地區名稱</h2>
+                </div>
+                <button onclick="toggleAreaModal(false)" class="rounded-full bg-mist px-3 py-2 text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="area-form" class="mt-5 space-y-4">
+                <div class="rounded-2xl bg-mist px-4 py-3 text-sm text-stone-500">
+                    這裡會同步更新上方日期列和每日標籤。
+                </div>
+                <label class="block">
+                    <span class="mb-1.5 block text-xs font-bold text-stone-500">地區名稱</span>
+                    <input type="text" id="input-area-name" maxlength="10" placeholder="例如：那霸、古宇利、北谷" class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 outline-none focus:border-coral focus:ring-2 focus:ring-orange-100">
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="resetCurrentArea()" class="rounded-2xl bg-mist px-4 py-3 text-sm font-bold text-stone-600">
+                        恢復預設
+                    </button>
+                    <button type="submit" class="rounded-2xl bg-ink px-4 py-3 text-sm font-bold text-white">
+                        儲存名稱
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://ibuipkpjimnpajhkgmqe.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_AEAQcVVfv_LrIYHpCQxw0w_4FALO4c7';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const AREA_STORAGE_KEY = 'okinawa-trip-areas';
+
+        const defaultTripDates = [
+            { date: '2026-09-01', label: '9/1', weekday: '二', title: '第一天', area: '那霸' },
+            { date: '2026-09-02', label: '9/2', weekday: '三', title: '第二天', area: '北谷' },
+            { date: '2026-09-03', label: '9/3', weekday: '四', title: '第三天', area: '恩納' },
+            { date: '2026-09-04', label: '9/4', weekday: '五', title: '第四天', area: '名護' },
+            { date: '2026-09-05', label: '9/5', weekday: '六', title: '第五天', area: '回程' }
+        ];
+        const tripDates = defaultTripDates.map((item) => ({ ...item }));
+
+        const transportMap = {
+            '自駕': { icon: 'fa-solid fa-car-side', pill: 'bg-orange-50 text-orange-700 border-orange-200' },
+            '單軌': { icon: 'fa-solid fa-train-subway', pill: 'bg-teal-50 text-teal-700 border-teal-200' },
+            '步行': { icon: 'fa-solid fa-person-walking', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+            '公車': { icon: 'fa-solid fa-bus-simple', pill: 'bg-sky-50 text-sky-700 border-sky-200' },
+            '計程車': { icon: 'fa-solid fa-taxi', pill: 'bg-amber-50 text-amber-700 border-amber-200' },
+            '飛機': { icon: 'fa-solid fa-plane', pill: 'bg-stone-800 text-white border-stone-800' }
+        };
+
+        let currentDate = tripDates[0].date;
+        let currentTrips = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('add-form').addEventListener('submit', handleAddTrip);
+            document.getElementById('area-form').addEventListener('submit', handleAreaSave);
+            hydrateCustomAreas();
+            renderDateTabs();
+            syncDayHeader();
+            fetchTrips();
+            setupRealtime();
+        });
+
+        function hydrateCustomAreas() {
+            try {
+                const raw = localStorage.getItem(AREA_STORAGE_KEY);
+                if (!raw) return;
+
+                const savedAreas = JSON.parse(raw);
+                tripDates.forEach((item) => {
+                    if (typeof savedAreas[item.date] === 'string' && savedAreas[item.date].trim()) {
+                        item.area = savedAreas[item.date].trim();
+                    }
+                });
+            } catch (error) {
+                console.warn('Failed to load custom day labels.', error);
+            }
+        }
+
+        function persistCustomAreas() {
+            const payload = tripDates.reduce((accumulator, item) => {
+                if (item.area !== getDefaultArea(item.date)) {
+                    accumulator[item.date] = item.area;
+                }
+                return accumulator;
+            }, {});
+
+            localStorage.setItem(AREA_STORAGE_KEY, JSON.stringify(payload));
+        }
+
+        function getDefaultArea(date) {
+            const item = defaultTripDates.find((entry) => entry.date === date);
+            return item ? item.area : '';
+        }
+
+        function renderDateTabs() {
+            const container = document.getElementById('date-tabs');
+            container.innerHTML = tripDates.map((item) => {
+                const active = item.date === currentDate;
+                return `
+                    <button onclick="changeDate('${item.date}')" class="min-w-[82px] border-r border-stone-100 px-3 py-4 text-center ${active ? 'bg-stone-50' : 'bg-white'}">
+                        <div class="text-sm text-stone-400">${item.label}</div>
+                        <div class="mt-1 text-[28px] font-extrabold leading-none ${active ? 'text-ink' : 'text-stone-500'}">${item.label.split('/')[1]}</div>
+                        <div class="mt-1 text-sm ${active ? 'text-stone-700' : 'text-stone-400'}">${item.weekday}</div>
+                        <div class="mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${active ? 'bg-sand text-amber-800' : 'bg-mist text-stone-500'}">${item.area}</div>
+                    </button>
+                `;
+            }).join('');
+            document.getElementById('input-date').value = currentDate;
+        }
+
+        function changeDate(date) {
+            currentDate = date;
+            renderDateTabs();
+            syncDayHeader();
+            fetchTrips();
+        }
+
+        function syncDayHeader() {
+            const day = tripDates.find((item) => item.date === currentDate);
+            if (!day) return;
+            document.getElementById('selected-day-title').textContent = `${day.title} (${day.weekday})`;
+            document.getElementById('selected-day-date').textContent = day.date;
+            document.getElementById('selected-day-badge').textContent = day.area;
+            document.getElementById('input-date').value = currentDate;
+        }
+
+        function toggleModal(show) {
+            const modal = document.getElementById('add-modal');
+            modal.classList.toggle('hidden', !show);
+            if (show) {
+                document.getElementById('input-date').value = currentDate;
+                setTimeout(() => document.getElementById('input-title').focus(), 50);
+            }
+        }
+
+        function toggleAreaModal(show) {
+            const modal = document.getElementById('area-modal');
+            modal.classList.toggle('hidden', !show);
+            if (show) {
+                const day = tripDates.find((item) => item.date === currentDate);
+                document.getElementById('input-area-name').value = day ? day.area : '';
+                setTimeout(() => document.getElementById('input-area-name').focus(), 50);
+            }
+        }
+
+        function openAreaModal() {
+            toggleAreaModal(true);
+        }
+
+        function handleAreaSave(event) {
+            event.preventDefault();
+            const input = document.getElementById('input-area-name');
+            const nextValue = input.value.trim();
+            const currentDay = tripDates.find((item) => item.date === currentDate);
+            if (!currentDay) return;
+
+            currentDay.area = nextValue || getDefaultArea(currentDate) || '未命名';
+            persistCustomAreas();
+            renderDateTabs();
+            syncDayHeader();
+            toggleAreaModal(false);
+        }
+
+        function resetCurrentArea() {
+            const currentDay = tripDates.find((item) => item.date === currentDate);
+            if (!currentDay) return;
+
+            currentDay.area = getDefaultArea(currentDate) || currentDay.area;
+            persistCustomAreas();
+            renderDateTabs();
+            syncDayHeader();
+            toggleAreaModal(false);
+        }
+
+        function scrollToForm() {
+            toggleModal(true);
+        }
+
+        function escapeHtml(value) {
+            return String(value || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#39;');
+        }
+
+        function formatTime(time) {
+            return time ? time.slice(0, 5) : '--:--';
+        }
+
+        function getTransportStyle(transport) {
+            return transportMap[transport] || {
+                icon: 'fa-solid fa-location-dot',
+                pill: 'bg-stone-100 text-stone-700 border-stone-200'
+            };
+        }
+
+        function getKeywordIcon(title, description) {
+            const content = `${title || ''} ${description || ''}`;
+            if (/(飯店|hotel|住宿|check in)/i.test(content)) return 'fa-solid fa-bed';
+            if (/(機場|航班|飛機)/i.test(content)) return 'fa-solid fa-plane-departure';
+            if (/(餐|吃|拉麵|燒肉|市場|咖啡)/i.test(content)) return 'fa-solid fa-utensils';
+            if (/(海|沙灘|水族館|景點|公園|神社|美術館)/i.test(content)) return 'fa-solid fa-camera-retro';
+            return 'fa-solid fa-map-pin';
+        }
+
+        function updateSummary(trips) {
+            const links = trips.filter((trip) => trip.voucher_url).length;
+            const firstTrip = trips[0];
+            const transportStyle = firstTrip ? getTransportStyle(firstTrip.transport) : getTransportStyle('');
+
+            document.getElementById('summary-count').textContent = `${trips.length} 筆`;
+            document.getElementById('summary-links').textContent = `${links} 個`;
+            document.getElementById('summary-first-time').textContent = firstTrip ? formatTime(firstTrip.start_time) : '--:--';
+            document.getElementById('summary-transport').textContent = firstTrip && firstTrip.transport ? firstTrip.transport : '未指定';
+
+            const icon = document.getElementById('summary-transport-icon');
+            icon.className = `${transportStyle.icon} text-emerald-500`;
+        }
+
+        async function fetchTrips() {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = `
+                <div class="rounded-2xl bg-mist px-4 py-6 text-center text-stone-400">
+                    <i class="fa-solid fa-spinner fa-spin text-xl"></i>
+                    <div class="mt-3 text-sm">正在同步 ${currentDate} 的行程...</div>
+                </div>
+            `;
+
+            const { data, error } = await supabaseClient
+                .from('trips')
+                .select('*')
+                .eq('trip_date', currentDate)
+                .order('start_time', { ascending: true });
+
+            if (error) {
+                currentTrips = [];
+                updateSummary(currentTrips);
+                container.innerHTML = `
+                    <div class="rounded-2xl border border-red-100 bg-red-50 px-4 py-5 text-sm text-red-600">
+                        <div class="font-bold">讀取失敗</div>
+                        <div class="mt-1">${escapeHtml(error.message)}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            currentTrips = data || [];
+            updateSummary(currentTrips);
+            renderTimeline(currentTrips);
+        }
+
+        function renderTimeline(trips) {
+            const container = document.getElementById('timeline-container');
+            document.getElementById('timeline-note').textContent = trips.length ? `共 ${trips.length} 筆` : '尚未安排';
+
+            if (!trips.length) {
+                container.innerHTML = `
+                    <div class="rounded-[24px] border border-dashed border-stone-200 bg-mist px-5 py-8 text-center">
+                        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-coral">
+                            <i class="fa-regular fa-calendar-plus text-xl"></i>
+                        </div>
+                        <div class="mt-4 text-lg font-bold">這一天還沒有行程</div>
+                        <div class="mt-2 text-sm text-stone-400">按右上角新增行程，快速補上景點、餐廳、航班或住宿。</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = trips.map((trip, index) => {
+                const transport = getTransportStyle(trip.transport);
+                const pinIcon = getKeywordIcon(trip.title, trip.description);
+                const safeId = escapeHtml(trip.id);
+                const safeTitle = escapeHtml(trip.title || '未命名行程');
+                const safeDesc = escapeHtml(trip.description || '');
+                const safeTransport = escapeHtml(trip.transport || '未指定');
+                const safeUrl = trip.voucher_url ? escapeHtml(trip.voucher_url) : '';
+                return `
+                    <article class="rounded-[24px] border border-stone-100 bg-mist p-4">
+                        <div class="flex items-start gap-3">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
+                                ${index + 1}
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <div class="flex items-center gap-2 text-stone-400">
+                                            <span class="text-lg font-bold">${formatTime(trip.start_time)}</span>
+                                            <i class="${pinIcon} text-coral"></i>
+                                        </div>
+                                        <h3 class="mt-1 break-words text-[28px] font-bold leading-tight text-ink sm:text-2xl">${safeTitle}</h3>
+                                    </div>
+                                    <button onclick="deleteTrip('${safeId}')" class="rounded-full bg-white px-3 py-2 text-stone-400 hover:text-red-500" aria-label="刪除行程">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+
+                                ${safeDesc ? `
+                                    <div class="mt-3 flex items-start gap-2 text-sm leading-6 text-stone-600">
+                                        <i class="fa-regular fa-note-sticky mt-1 text-stone-400"></i>
+                                        <p>${safeDesc}</p>
+                                    </div>
+                                ` : ''}
+
+                                <div class="mt-4 flex flex-wrap gap-2">
+                                    <span class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold ${transport.pill}">
+                                        <i class="${transport.icon}"></i>
+                                        ${safeTransport}
+                                    </span>
+                                    ${safeUrl ? `
+                                        <a href="${safeUrl}" target="_blank" rel="noreferrer" class="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-bold text-sky-700">
+                                            <i class="fa-solid fa-link"></i>
+                                            票券 / 地圖
+                                        </a>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        async function handleAddTrip(event) {
+            event.preventDefault();
+
+            const payload = {
+                trip_date: document.getElementById('input-date').value,
+                start_time: document.getElementById('input-time').value,
+                title: document.getElementById('input-title').value.trim(),
+                transport: document.getElementById('input-transport').value,
+                description: document.getElementById('input-desc').value.trim(),
+                voucher_url: document.getElementById('input-url').value.trim()
+            };
+
+            if (!payload.title) {
+                alert('請先輸入行程名稱。');
+                return;
+            }
+
+            const { error } = await supabaseClient.from('trips').insert([payload]);
+
+            if (error) {
+                alert(`新增失敗：${error.message}`);
+                return;
+            }
+
+            document.getElementById('add-form').reset();
+            document.getElementById('input-date').value = currentDate;
+            toggleModal(false);
+        }
+
+        async function deleteTrip(id) {
+            if (!confirm('要刪除這筆行程嗎？')) return;
+
+            const { error } = await supabaseClient.from('trips').delete().eq('id', id);
+            if (error) {
+                alert(`刪除失敗：${error.message}`);
+            }
+        }
+
+        function setupRealtime() {
+            supabaseClient
+                .channel('trips-realtime')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => fetchTrips())
+                .subscribe();
+        }
+    </script>
+</body>
+</html>
